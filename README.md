@@ -1,16 +1,16 @@
 # Parameter Inference for the Stokes-Onsager-Stefan-Maxwell Equations: A Finite Element Approach
 
-This is the working repostory for the paper *Parameter Inference for the Stokes-Onsager-Stefan-Maxwell Equations: A Finite Element Approach*. 
+This repository contains the code for the paper *Parameter Inference for the Stokes-Onsager-Stefan-Maxwell Equations: A Finite Element Approach*.
 
-We propose a finite-element parameter inference approach for the SOSM equations. 
+## I. Overview
 
-## I. Objective
+The Stokes-Onsager-Stefan-Maxwell (SOSM) equations model flow and cross-diffusion in concentrated mixtures. We infer the Stefan-Maxwell diffusivities from sparse, noisy measurements, using a high-order finite element discretization of the SOSM equations as the forward model. The code implements the two methods of the paper:
 
-1. To demonstrate that adjoint-based optimization recovers the Stefan--Maxwell diffusivities $D_{ij}$ from sparse, noisy observations of a nonlinear SOSM forward solve.
+1. **Direct adjoint optimization** fits the diffusivities through the full nonlinear model, with the gradient computed by the adjoint method.
 
-2. To establish whether the outer Picard inverse iteration contracts in practice, and if so, whether it costs fewer forward solves than direct reduced-space optimization over the full nonlinear residual.
+2. **The outer Picard iteration** alternates a parameter fit with the concentrations held fixed and a nonlinear forward solve that updates them.
 
-These results must occur in a setting that has cross-diffusion and a concentration-dependent transport matrix. 
+It reproduces the paper's experiments on a non-ideal binary mixture: the recovery of the diffusivity by direct optimization, the convergence criterion for the outer iteration and its comparison with the observed rate, and the comparison of the two methods in accuracy and cost.
 
 ## II. Getting Started
 
