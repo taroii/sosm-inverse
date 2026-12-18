@@ -1,50 +1,7 @@
-"""
-Figure 1 -- VALIDATION GATE.
-
-Mesh convergence of our ported SOSM forward solver against the manufactured
-solution of Baier-Reinio & Farrell section 5.1.
-
-This is the regression test for the port in src/sosm.py. Our port changes one
-thing relative to the original: point BCs + the Woodbury identity are replaced
-by real-space constants plus three integral constraints (see the module
-docstring in src/sosm.py). If that reformulation is correct, the observed
-convergence rates here must match the original's. If it is wrong, the rates
-will degrade or the solve will diverge -- which is exactly what this script is
-for. Nothing downstream should be trusted until this passes.
-
-Ground truth is available: run the original for the same configuration and
-compare tables directly.
-
-    python multicomponent_code/manufactured_solution.py 2 4 tet False 8 4
-
-EXPECTED RATES ARE NOT ALL k. Table 2 of the paper (p.17 of paper/hofc
-paper.pdf) reports that the NONLINEAR problem converges suboptimally by one
-order in h. At d=2, k=4 the published rates are
-
-    E_p, E_J, E_mu, E_MA, E_grad_v  ->  ~3   = k-1
-    E_v                             ->  ~4   = k
-    E_x                             ->  ~4   = k   (optimal, unlike the rest)
-
-so a CORRECT port must show k-1 for most fields. Expecting k everywhere would
-fail a working implementation. At d=3 the paper sees optimal rates at these
-mesh sizes and expects the degradation to appear under further refinement.
-
-The paper attributes the loss to the term (p_h, grad(Psi_h) . K_i) in b^[Psi_h],
-and reports that replacing grad(Psi_h) by the exact grad(Psi) recovers optimal
-rates. That makes `use_grad_rho_inv_exact` a diagnostic, not a stray option: if
-our port is correct, --exact-grad-rho-inv should lift every rate to k. Two runs
-that differ in exactly the predicted way are much stronger evidence than one run
-matching a single table.
-
-Usage:
-    python src/fig01_convergence.py --d 2 --k 4 --N0 8 --loops 4
-    python src/fig01_convergence.py --d 2 --k 4 --N0 8 --loops 4 --exact-grad-rho-inv
-"""
-
 import argparse
 
 import matplotlib
-matplotlib.use("Agg")          # headless server -- no display
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -52,8 +9,6 @@ from firedrake.petsc import PETSc
 from sosm import SOSMProblem, solve_forward
 from runlog import Run
 
-# Fields to report rates for. Every field is recorded in metrics.csv regardless.
-# Named to match Table 2 of the paper where the paper combines species.
 RATE_FIELDS = ["E_J", "E_mu", "E_x", "E_MA", "p", "grad_v", "v",
                "mm_1", "mm_2", "mu_1", "mu_2", "x_1", "x_2"]
 PLOT_FIELDS = ["E_J", "E_mu", "E_x", "E_MA", "p", "grad_v", "v"]
@@ -101,7 +56,6 @@ def main():
             for name, val in problem.constraint_errors.items():
                 PETSc.Sys.Print(f"    {name:>10s}     = {val:+.6e}", flush=True)
 
-        # -- Observed rates. --------------------------------------------------
         PETSc.Sys.Print("\n=== observed rates ===", flush=True)
         h = np.array([r["h"] for r in history])
         if len(history) >= 2:
@@ -111,7 +65,6 @@ def main():
                 pretty = ", ".join(f"{r:.2f}" for r in rates)
                 PETSc.Sys.Print(f"  {name:>10s}: {pretty}", flush=True)
 
-        # -- Plot. ----------------------------------------------------------
         h = np.array([r["h"] for r in history])
         fig, ax = plt.subplots(figsize=(6, 4.5), constrained_layout=True)
         for name in PLOT_FIELDS:
@@ -130,7 +83,7 @@ def main():
         ax.legend(fontsize=8, ncol=2)
         ax.grid(True, which="both", alpha=0.3)
 
-        out = run.dir / "fig01_convergence.pdf"
+        out = run.dir / "convergence.pdf"
         fig.savefig(out)
         PETSc.Sys.Print(f"\nwrote {out}", flush=True)
 

@@ -1,23 +1,3 @@
-"""
-Run directories, provenance, and metrics. Pure Python -- no Firedrake.
-
-Implements the pipeline in notes/server.md: every run gets its own directory
-holding the exact config, full provenance, logs, and a metrics CSV. Bulk output
-(VTK, checkpoints) goes in `output/` and never enters git. Results are promoted
-into a tracked `results/` only when they become paper figures.
-
-Usage:
-
-    from runlog import Run
-
-    with Run("manufactured-2d-k4", config, seed=0) as run:
-        ...
-        run.record(N_mesh=8, mu_1_err=1.2e-4)
-
-The provenance requirement is not hygiene, it is README.md section IV: "fixed
-seeds and versioned configuration files for every reported run".
-"""
-
 import csv
 import json
 import hashlib
@@ -59,7 +39,6 @@ def _package_version(name):
 
 
 def provenance(extra=None):
-    """Everything needed to reproduce or defend a run."""
     root = repo_root()
 
     info = {
@@ -77,15 +56,12 @@ def provenance(extra=None):
         "argv": sys.argv,
     }
 
-    # MPI rank count, when running under mpiexec.
     try:
         from mpi4py import MPI
         info["mpi_size"] = MPI.COMM_WORLD.size
     except Exception:
         info["mpi_size"] = 1
 
-    # The firedrake/mesh.py int32 patch is a modification to an installed
-    # dependency and vanishes silently on reinstall -- record whether it is on.
     try:
         import firedrake.mesh as fdmesh
         src = Path(fdmesh.__file__).read_text()
@@ -99,7 +75,6 @@ def provenance(extra=None):
 
 
 def _comm_rank():
-    """(comm, rank), or (None, 0) when mpi4py is unavailable or serial."""
     try:
         from mpi4py import MPI
         comm = MPI.COMM_WORLD
@@ -114,8 +89,6 @@ def _config_hash(config):
 
 
 class Run:
-    """A single run directory with config, provenance, metrics, and logs."""
-
     def __init__(self, slug, config, seed=None, root=None, allow_dirty=False):
         self.slug = slug
         self.config = dict(config)
@@ -131,10 +104,6 @@ class Run:
                 "allow_dirty=True for a scratch run."
             )
 
-        # Under MPI every rank runs this. Each would stamp its own timestamp,
-        # giving several run directories for one run, and every rank would write
-        # the same files and append its own row to index.csv. Rank 0 decides the
-        # name and broadcasts it; only rank 0 writes.
         self._comm, self._rank = _comm_rank()
 
         if self._rank == 0:
@@ -164,11 +133,9 @@ class Run:
 
     @property
     def output(self):
-        """Directory for VTK and checkpoints. Never leaves the server."""
         return self.dir / "output"
 
     def record(self, **fields):
-        """Append one metrics row. Written through immediately."""
         self.rows.append(dict(fields))
         self._flush()
 
@@ -182,13 +149,9 @@ class Run:
             writer.writerows(self.rows)
 
     def _peak_rss_gb(self):
-        """Peak RSS in GB. Under MPI this is the max over ranks, not rank 0's:
-        rank 0 is not necessarily the heaviest, and the ceiling is what the
-        benchmark is after."""
         try:
             import resource
             peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-            # Linux reports kB, macOS reports bytes.
             scale = 1024 ** 2 if sys.platform == "darwin" else 1024
             gb = peak / scale / 1024
         except Exception:
@@ -200,7 +163,7 @@ class Run:
 
     def finish(self, status="ok"):
         self._flush()
-        peak = self._peak_rss_gb()      # collective; every rank must call it
+        peak = self._peak_rss_gb()
         if self._rank != 0:
             return None
         summary = {
@@ -215,7 +178,6 @@ class Run:
         }
         (self.dir / "summary.json").write_text(json.dumps(summary, indent=2))
 
-        # One appended line in the global index -- this is what you grep later.
         index = self.dir.parent / "index.csv"
         exists = index.exists()
         with index.open("a", newline="") as fh:

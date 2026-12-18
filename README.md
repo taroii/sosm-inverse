@@ -1,6 +1,6 @@
 # Parameter Inference for the Stokes-Onsager-Stefan-Maxwell Equations: A Finite Element Approach
 
-This is the working repostory for the paper *Parameter Inference for the Stokes-Onsager-Stefan-Maxwell Equations: A Finite Element Approach* by BruinML. 
+This is the working repostory for the paper *Parameter Inference for the Stokes-Onsager-Stefan-Maxwell Equations: A Finite Element Approach*. 
 
 We propose a finite-element parameter inference approach for the SOSM equations. 
 
@@ -11,7 +11,6 @@ We propose a finite-element parameter inference approach for the SOSM equations.
 2. To establish whether the outer Picard inverse iteration contracts in practice, and if so, whether it costs fewer forward solves than direct reduced-space optimization over the full nonlinear residual.
 
 These results must occur in a setting that has cross-diffusion and a concentration-dependent transport matrix. 
-
 
 ## II. Getting Started
 
@@ -32,10 +31,6 @@ pip install --no-binary h5py 'firedrake[check,netgen]'
 pip install matplotlib tabulate
 ```
 
-`pyadjoint` needs no separate install — it ships with Firedrake as `firedrake.adjoint`.
-[Irksome](https://www.firedrakeproject.org/Irksome/) is required only to run the
-reference implementations below, not for anything in this repository.
-
 Verify the install before running anything, in particular that MPI is not duplicated:
 
 ```bash
@@ -43,12 +38,20 @@ firedrake-check
 mpiexec -n 2 python -c "from mpi4py import MPI; print(MPI.COMM_WORLD.rank)"
 ```
 
-The second command must print `0` and `1`. Two zeros means two MPI stacks are linked into
+The second command should print `0` and `1`. Two zeros means two MPI stacks are linked into
 the same process, and every subsequent "parallel" run will silently be serial.
 
 ### Activating the environment
 
-Once installed, each new shell needs:
+Once installed, each new shell needs the environment activated. The simplest way is
+
+```bash
+source scripts/env.sh
+```
+
+which activates Firedrake and applies the run settings used for the reported experiments.
+
+To activate manually instead:
 
 ```bash
 conda deactivate                              # only if a conda env is active
@@ -56,23 +59,50 @@ conda deactivate                              # only if a conda env is active
 export $(python3 firedrake-configure --show-env)
 ```
 
-The `conda deactivate` matters: an active conda environment puts its `lib/` ahead of the
-system MPI and HDF5 that PETSc was compiled against. The `export` sets `PETSC_DIR` and
+If you have conda installed in your system, do not skip the `conda deactivate` step. An active conda environment puts its `lib/` ahead of the system MPI and HDF5 that PETSc was compiled against. The `export` sets `PETSC_DIR` and
 `PETSC_ARCH`, which Firedrake needs to find PETSc when it compiles kernels at run time.
 
-Alternatively `source scripts/env.sh` does all three, plus the run settings used for the
-reported experiments.
+## III. Reproducing the Results
 
-(Optional) Clone the two reference implementations:
+Three scripts cover the whole workflow:
 
 ```bash
-git clone https://bitbucket.org/abaierr/multicomponent_code.git
-git clone https://bitbucket.org/abaierr/multicomponent_electrolyte_code.git
+source scripts/env.sh          # activate Firedrake and set the run settings
+bash scripts/check.sh          # print versions, run one small forward solve, list the runs present
+bash scripts/run_all.sh all    # run every experiment, then write the tables and figures
 ```
 
-These repositories contain the original code we build off of, but are unnecessary to obtain the results of our paper. I.e. this repository is fully self-contained and doesn't require cloning any other repositories. 
+We've organized `run_all.sh` to be able to be run in stages, so that you can customize which results to reproduce. Note that some stages require other stages to have been run on that machine as prerequisites. 
 
-## III. System Specifications for Reported Runs
+| Stage | Result |
+|---|---|
+| (no stage) | Lists the stages and the converged runs already present |
+| `all` | Every stage below, in the order listed |
+| `convergence` | Reproduction of the reference convergence table in two and three dimensions |
+| `noise` | Direct optimization against the noise level |
+| `mesh` | Direct optimization against the inversion mesh |
+| `start` | Direct optimization from six further starting guesses |
+| `operating` | Direct optimization at three further true diffusivities |
+| `criterion` | The three-solve convergence criterion across meshes, sensors, fields, and operating points |
+| `paired` | The outer Picard iteration and direct optimization on the same noise seeds |
+| `offset` | Predicted against observed offset of the Picard fixed point (needs `paired`) |
+| `tables` | Every number reported in the paper, written to `tables.log` |
+| `figures` | The four figures, written as PDF to `figures/` |
+
+Examples:
+
+```bash
+bash scripts/run_all.sh                  # list the stages and the runs already present
+bash scripts/run_all.sh noise mesh       # run the two stages
+bash scripts/run_all.sh tables figures   # recompute tables and figures from the runs present
+```
+
+The solver stages runs sequentially and can take several hours in total. They refuse to start from
+a git tree with uncommitted changes, because every run records the commit it came from. Each
+run writes its own directory under `runs/`, and the tables and figures always use the newest
+converged run of each configuration. A stage warns when a stage it depends on has not been run.
+
+## IV. System Specifications for Reported Runs
 
 For all of the experiments and results we report in our paper, we use a dedicated Linux server with the following specifications:
 
@@ -86,37 +116,12 @@ For all of the experiments and results we report in our paper, we use a dedicate
 | **OS**       | Ubuntu 24.04.2 LTS (Noble Numbat) |
 | **Driver**   | NVIDIA 580.126.09 |
 
-
-## IV. Desired Results
-
-- Adjoint gradient verified against centered finite differences at every new configuration, as opposed to once at the outset.
-- Recovery of known diffusivities from synthetic data, reported across species count $n$, mesh size $h$, and noise level $\sigma$.
-- Convergence history of the outer iteration, reporting $\|\beta^{(k+1)} - \beta^{(k)}\|$, $\|\bar c^{(k+1)} - \bar c^{(k)}\|$, $\|\beta^{(k)} - \beta^\star\|$, and the data misfit.
-- Numerical estimate of $\rho(D\mathcal{T}(\bar c^\star))$ from the assembled matrices, compared against the contraction hypothesis $q < 1$. 
-- Mesh independence of the recovered parameter under refinement, testing the error decomposition.
-- Error scaling with $\sigma$, showing that the estimate reaches the noise floor rather than a systematic bias.
-- Basin of attraction, measured by sweeping initial guesses over several orders of magnitude.
-- Head-to-head cost comparison against direct L-BFGS on the full reduced objective, counted in nonlinear forward solves and wall-clock computation time (reported alongside system specs of our server).
-- Sensitivity spectrum of the Gauss-Newton Hessian, indicating which diffusivities the observation operator determines and which the regularization is supplying.
-- Data generated on a finer mesh or higher polynomial degree than the inversion mesh, avoiding an inverse crime.
-- Fixed seeds and versioned configuration files for every reported run. Ideally, high seed runs (at least 10 or something) to reduce variance of results. 
-
-## V. Anticipated Hurdles 
-
-- The biggest problem is that the outer Picard iteration may fail to contract. Forward Picard iteration for SOSM converges only for tame parameter values. 
-- The nonlinear forward solve may diverge at trial parameter values proposed during a line search, which halts the optimizer rather than returning a large objective value. Failed solves need a defined fallback.
-- Differentiating through the existing forward implementation with pyadjoint may not work without modification, particularly where the Woodbury identity and custom PETSc code handle the dense constraint rows. The electrolyte repository avoids Woodbury and is the better starting point.
-- Some $D_{ij}$ may be weakly determined by any realistic observation operator. Regularization will then dominate those components and produce a biased estimate that appears converged, so the sensitivity spectrum must be reported alongside the recovered values.
-- Cost becomes limiting in three dimensions, where each objective evaluation requires a full nonlinear solve.
-- The Onsager matrix degenerates as any $c_i$ approaches zero, so near-trace species will make the inverse problem ill-conditioned.
-- Positivity of the diffusivities and the semidefinite structure of $M$ must survive the parameter updates. The logarithmic reparameterization handles the first. The second requires attention once concentration-dependent diffusivities enter.
-
-## VI. References
+## V. References
 
 Our forward model is adapted from the following works of Baier-Reinio and coauthors,
-whose reference implementations are the two repositories cloned in §II. The SOSM
-discretization we invert is that of `doi:10.1137/25M1734385`; the constraint formulation
-we use to make the residual differentiable is taken from `arXiv:2510.14923`.
+whose implementations we've referenced when designing ours. These references include the SOSM
+discretization we invert (`doi:10.1137/25M1734385`) and the constraint formulation
+we use to make the residual differentiable (`arXiv:2510.14923`).
 
 ```bibtex
 @article{baier2026high,

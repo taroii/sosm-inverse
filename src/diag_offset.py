@@ -1,39 +1,3 @@
-"""Per-seed test of the frozen-model error identity at the Picard fixed point.
-
-At a fixed point (c_bar*, beta*) of the outer iteration, with O the observation
-operator, W = sigma^-2 I, and r* = O U(beta*) - d the residual there:
-
-    J_beta  = O dU_lin/dbeta |_c_bar    partial sensitivity, concentrations frozen
-    sigma_nl= P_c dU/dbeta              nonlinear concentration sensitivity
-    g       = O dU_lin/dc_bar . sigma_nl        the criterion's numerator vector
-    J_full  = O dU/dbeta                total sensitivity through the nonlinear solve
-
-The claims tested, each reported as numbers rather than judged:
-
-    T1   grad Phi(beta*) = <g, W r*>, with Phi the direct reduced objective
-    T2   <J_beta, W r*> ~ 0 (inner stationarity) while <J_full, W r*> = H Delta
-    T3   Delta_s = <g, W r*_s> / H, seed by seed, no fitted parameter
-    T4   J_full = J_beta + g componentwise, and a = ||g||_W/||J_beta||_W,
-         c = cos_W(J_beta, g) recomputed at the fixed point rather than at D_true
-    T5   discretization bias: O U_fine(beta_true) - O U_h(beta_true)
-
-PARAMETERIZATION, since mixing them is the easiest way to get this wrong.
-The linearized solves are taken in D, matching diag_picard.py. The recorded
-Hessian is in kappa = log D, because inverse.py optimizes there. A sensitivity
-converts as X^kappa = D X^D, so every inner product below is reported in BOTH
-and the kappa column is the one that pairs with H and with Delta in kappa.
-
-SIGNS, verified against the code rather than assumed. `solve_linear_system`
-solves a.x = L, and the three right-hand sides carry explicit minus signs, so
-sigma_nl = -P_c F_U^-1 F_beta and J_beta = -F_lin,U^-1 F_lin,beta -- the
-convention the identity above is written in. Delta = D_picard - D_direct.
-
-MEASURED, not judged. No tolerance is applied, nothing is called agreement, and
-both sides of every claim are printed so the comparison is the output.
-
-Usage:
-    python src/diag_offset.py --D-true 1.0 --seeds 0 1 2 3 4 5 6 7 8 9
-"""
 import argparse
 import csv
 import functools
@@ -56,7 +20,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def recorded(method, field, D_true, sigma, k, N, sensors=None, sha=None):
-    """Recovered values already on record, newest run per seed."""
     out = {}
     for p in sorted(glob.glob(os.path.join(ROOT, "runs", "*", "metrics.csv"))):
         rows = list(csv.DictReader(open(p, newline="")))
@@ -92,13 +55,6 @@ def recorded(method, field, D_true, sigma, k, N, sensors=None, sha=None):
 
 
 def criterion_vectors(problem, star, spaces, field, fcp):
-    """J_beta, g and lambda at the state `star`, all as sensor vectors in D.
-
-    The same three solves as diag_picard.py, gauge-aware, at an arbitrary
-    state rather than at D_true. The gauge targets take the state's own field
-    means, which is what picard.py's constitutive update reduces to at a fixed
-    point.
-    """
     vol = problem.vol
     gauge = []
     for i in (3, 4, 5):
@@ -138,7 +94,6 @@ def criterion_vectors(problem, star, spaces, field, fcp):
         [derivative(F_lin, lin.frozen[name], sig.subfunctions[idx])
          for name, idx, _ in FROZEN])
 
-    # The gauge's own dependence on c_bar, as in diag_picard --gauge-aware.
     mu_1_cr, mu_2_cr = problem.mu_relation(lin.frozen["x_1"],
                                            lin.frozen["x_2"],
                                            lin.frozen["p"])
@@ -207,8 +162,6 @@ def main():
     problem = SOSMProblem(d=args.d, k=args.k, N_mesh=args.N, quiet=True,
                           newton_max_it=args.newton_max_it)
     spaces = observer(problem.mesh, points)
-    # Same convention as diag_picard.py: the parameters belong on the form,
-    # and deg_max is the problem's own choice.
     fcp = {"quadrature_degree": problem.deg_max}
     W = 1.0 / args.sigma ** 2
 
@@ -216,7 +169,6 @@ def main():
     config.pop("allow_dirty")
 
     with Run("offset", config, seed=None, allow_dirty=args.allow_dirty) as run:
-        # --- T5, once per configuration: the fine-vs-coarse observation gap.
         _d, clean_fine = synthetic_data(points, args.D_true, args.sigma,
                                         args.seeds[0], d=args.d,
                                         k=args.data_k, N=args.data_N,
@@ -254,7 +206,6 @@ def main():
             J_b_D, g_D, _ = criterion_vectors(problem, star, spaces,
                                               args.field, fcp)
 
-            # J_full by central differences through the NONLINEAR solve.
             h = args.fd_step * D_pic
             up = point_values(solve_forward(problem, D_12=D_pic + h,
                                             sln=star.copy(deepcopy=True),
@@ -264,7 +215,6 @@ def main():
                                             check=False), spaces, i_nl)
             J_f_D = (up - dn) / (2.0 * h)
 
-            # D -> kappa on every sensitivity, so they pair with H and Delta.
             J_b, g, J_f = D_pic * J_b_D, D_pic * g_D, D_pic * J_f_D
 
             ip = lambda u, v: float(W * np.dot(u, v))
@@ -275,7 +225,6 @@ def main():
             resid = J_f - (J_b + g)
             comp = float(np.abs(resid).max() / max(np.abs(J_f).max(), 1e-300))
 
-            # The exact reduced gradient of the full objective at beta*.
             inv = Inversion(points, data, args.sigma, D_pic,
                             D_prior=args.D_prior, alpha=args.alpha, d=args.d,
                             k=args.k, N=args.N, field=FIELDS[args.field],

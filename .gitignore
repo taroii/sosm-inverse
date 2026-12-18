@@ -36,3 +36,4 @@ firedrake-configure
 
 # vscode settings
 .vscode/
+.DS_Store
