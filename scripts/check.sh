@@ -35,4 +35,4 @@ PY
 
 echo
 echo "converged runs present (have/expected)"
-python scripts/records.py | awk '{ printf "  %-12s %s/%s\n", $1, $2, $3 }'
+python src/records.py | awk '{ printf "  %-12s %s/%s\n", $1, $2, $3 }'

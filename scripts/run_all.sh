@@ -32,14 +32,14 @@ stages:
 
 converged runs present (have/expected):
 TEXT
-    python scripts/records.py | awk '{ printf "  %-12s %s/%s\n", $1, $2, $3 }'
+    python src/records.py | awk '{ printf "  %-12s %s/%s\n", $1, $2, $3 }'
 }
 
 warn() { echo "WARNING: $*" >&2; }
 
-count() { python scripts/records.py | awk -v s="$1" '$1 == s { print $2 "/" $3 }'; }
+count() { python src/records.py | awk -v s="$1" '$1 == s { print $2 "/" $3 }'; }
 
-complete() { python scripts/records.py | awk -v s="$1" '$1 == s { ok = ($2 >= $3) } END { exit !ok }'; }
+complete() { python src/records.py | awk -v s="$1" '$1 == s { ok = ($2 >= $3) } END { exit !ok }'; }
 
 needs() {
     local stage="$1" dep="$2" what="$3"
@@ -223,7 +223,7 @@ stage_paired() {
 
 stage_offset() {
     needs offset paired "the Picard and direct runs"
-    local sha="${PICARD_SHA:-$(python scripts/records.py picard-sha)}"
+    local sha="${PICARD_SHA:-$(python src/records.py picard-sha)}"
     if [ -z "$sha" ]; then
         warn "stage \"offset\" found no Picard runs and is skipped. Run \"paired\" first."
         return
@@ -249,7 +249,7 @@ stage_tables() {
     fi
     echo
     echo "STAGE tables  output: tables.log"
-    python scripts/tables.py | tee tables.log
+    python src/tables.py | tee tables.log
 }
 
 stage_figures() {
@@ -263,7 +263,7 @@ stage_figures() {
     fi
     echo
     echo "STAGE figures"
-    python scripts/figures.py
+    python src/figures.py
 }
 
 if [ "$#" -eq 0 ]; then
