@@ -62,6 +62,22 @@ export $(python3 firedrake-configure --show-env)
 If you have conda installed in your system, do not skip the `conda deactivate` step. An active conda environment puts its `lib/` ahead of the system MPI and HDF5 that PETSc was compiled against. The `export` sets `PETSC_DIR` and
 `PETSC_ARCH`, which Firedrake needs to find PETSc when it compiles kernels at run time.
 
+### Lean 
+
+We formalized our results in Lean. To install Lean, run:
+
+```
+brew install elan-init
+```
+
+and download the current stable version of Lean:
+
+```
+elan default stable
+```
+
+Refer to the README in `lean/` for more details. 
+
 ## III. Reproducing the Results
 
 Three scripts cover the whole workflow:

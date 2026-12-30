@@ -1,0 +1,55 @@
+import OuterPicard
+
+open OuterPicard
+
+#print axioms banach_on
+#print axioms certificate
+#print axioms variational_inequality
+#print axioms argmin_lipschitz
+#print axioms existsUnique_minimizer
+#print axioms global_convergence
+#print axioms inner_sub_ge_of_deriv_bound
+#print axioms hasGradientAt_regularization
+#print axioms frozenBounds_of_regularization
+#print axioms regularization_factor_lt_one
+#print axioms hasDerivAt_frozen_gradient
+#print axioms hasFDerivAt_frozen_gradient
+#print axioms criterion_sub
+#print axioms criterion_error
+#print axioms correction_le
+#print axioms criterion_scale_invariant
+#print axioms binary_criterion
+#print axioms isMinOn_reparam_iff
+#print axioms argmin_reparam
+#print axioms Q_reparam
+#print axioms T_reparam
+#print axioms hasFDerivAt_inverse
+#print axioms hasFDerivAt_Q_reparam
+#print axioms charpoly_Q_reparam
+#print axioms state_sensitivity_split
+#print axioms sensitivity_split
+#print axioms fixed_point_gradient
+#print axioms frozen_bound
+#print axioms norm_gradient_eq
+#print axioms direct_stationary
+#print axioms fixed_stationary
+#print axioms unbiased
+#print axioms offset_uncorrelated
+#print axioms variance_direct
+#print axioms variance_fixed
+#print axioms covariance_fixed_direct
+#print axioms variance_offset
+#print axioms inner_Jb_Jfull
+#print axioms norm_sq_Jfull
+#print axioms tan_sq_eq
+#print axioms cos_sq_eq
+#print axioms local_argmin
+#print axioms hasEigenvalue_comp_comm
+#print axioms adaptedNorm_apply_le
+#print axioms local_contraction
+#print axioms iterate_rate
+#print axioms local_convergence
+#print axioms eventually_norm_pow_lt
+#print axioms norm_map_complex
+#print axioms map_complex_pow
+#print axioms exists_pow_norm_lt_of_spectralRadius
