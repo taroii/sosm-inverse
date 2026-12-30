@@ -2,20 +2,26 @@
 
 This folder formalizes the results of Section 4 of the paper, "Convergence of the outer
 iteration", and the Banach lemma of the appendix, in Lean 4 (v4.37.1) with Mathlib
-(v4.37.1). Every theorem listed below is fully proved. The project builds with no
+(v4.37.1). Every Lean theorem listed below is fully proved. The project builds with no
 `sorry`, and each theorem depends only on Lean's three standard axioms.
+
+Most results of the paper correspond to several Lean theorems, and for some results the
+parts are proved separately without a single Lean theorem for the assembled statement.
+The section "Results proved in parts" lists these results and the conclusions of the
+paper that have no Lean statement.
 
 The theorems are abstract, as they are in the paper. The spaces, the frozen objective
 `φ`, its gradient `G`, the frozen inverse update `I`, and the forward map `S` are
 arbitrary objects satisfying the stated hypotheses. The SOSM discretization itself is not
-formalized, and four facts about it enter as hypotheses without being checked here.
+formalized, and three facts about it enter as hypotheses without being checked here.
 
 - The discrete residuals are smooth (Step 1 of the proof of the local theorem).
 - The frozen problem is solvable (Remark `rem:frozen-solvable`).
 - The frozen model is consistent with the nonlinear one (Appendix `pf:consistency`).
-- The pressure has zero sensitivity in the test problem (Appendix `pf:pressure`).
 
-The numerical experiments are outside the scope of the formalization.
+The pressure-sensitivity argument of Appendix `pf:pressure`, the curvature bound of
+Remark `rem:curvature`, and the explicit constants of Remark `rem:global-constants` are
+not formalized. The numerical experiments are outside the scope of the formalization.
 
 ## Building
 
@@ -63,10 +69,12 @@ function with that derivative as a hypothesis. For example, `S` is any map with
 
 ### Local theorem
 
-- `local_argmin` assumes that `H_ββ` is invertible. The paper assumes positive
-  definiteness, a stronger condition. The formal proof identifies the minimizer through
-  the local uniqueness part of the implicit function theorem and does not use strong
-  convexity.
+- `local_argmin` assumes that `H_ββ` is invertible, and the paper assumes that it is
+  positive definite. Because the Hessian at an interior minimizer is positive
+  semidefinite, the two assumptions are equivalent under the other hypotheses. The
+  formal proof identifies the
+  minimizer through the local uniqueness part of the implicit function theorem and does
+  not use strong convexity.
 - `local_convergence` takes the spectral condition as `‖DQ^N‖ < q^N` for some `N ≥ 1`.
   The paper's condition is that the spectral radius of `DQ` is less than `q`.
   `exists_pow_norm_lt_of_spectralRadius` derives the first form from the second by
@@ -83,7 +91,7 @@ function with that derivative as a hypothesis. For example, `S` is any map with
 - `global_convergence` does not use uniqueness of the nonlinear solution. It requires
   that `S` map `P` into `K` and be Lipschitz there.
 - Differentiability of `φ(c, ·)` is required at points of `P` only.
-- `certificate` assumes `0 ≤ q` explicitly.
+- `banach_on` and `certificate` assume `0 ≤ q` explicitly.
 
 ### Accuracy of the fixed point
 
@@ -93,9 +101,71 @@ function with that derivative as a hypothesis. For example, `S` is any map with
 - The statistics are proved for any zero-mean noise with isotropic second moments
   (`IsotropicNoise`). The noise `ξ ∼ N(0, σ² I)` of the paper is one case, and
   Gaussianity is not used.
-- The spread ratio and the correlation are stated as identities between second moments
-  and the squared tangent and cosine, without square roots.
+- The spread ratio is stated as an identity between second moments and the squared
+  tangent, without square roots (`variance_offset`, `tan_sq_eq`).
 
 ### Reparameterization
 
 Invariance of the spectral radius is stated as equality of characteristic polynomials.
+
+## Results proved in parts
+
+For each result below, Lean theorems prove the parts of the paper's statement
+separately. The step that remains is a composition or a substitution, and no Lean
+theorem performs that step.
+
+### Proposition `prop:exact-criterion`
+
+`hasDerivAt_frozen_gradient` and `hasFDerivAt_frozen_gradient` compute `H_ββ = B + b_r`
+and `G_c[σ_nl] = A + a_r`. `binary_criterion` is the algebraic identity
+`DQ = -(A + a_r)/(B + b_r)` for real numbers that satisfy those two equations and
+`DQ = -H⁻¹ G_c[σ_nl]`. The three theorems are not connected to each other or to the
+Jacobian of `local_convergence`, and the statements `H_ββ > 0` and `ρ(DQ) = |λ|` have no
+Lean counterpart. `criterion_scale_invariant` proves the cancellation for quantities
+that all scale by `t`, without deriving the scaling from `W`.
+
+### Theorem `thm:computable-picard-convergence` (b)
+
+`local_convergence` proves that `Q` is differentiable at `β⋆` with the Jacobian of the
+paper, but not that `Q` is continuously differentiable near `β⋆`.
+`hasEigenvalue_comp_comm` states in general that `YX` and `XY` have the same nonzero
+eigenvalues. The Jacobian of `𝒯` is not computed, and the lemma is not applied to `DQ`
+and `D𝒯`.
+
+### Theorem `thm:computable-picard-convergence` (c)
+
+`exists_pow_norm_lt_of_spectralRadius` supplies the spectral hypothesis of
+`local_convergence` for a finite-dimensional parameter space with a chosen basis. The
+two theorems are not composed into one statement.
+
+### Corollary `cor:regularization`
+
+`frozenBounds_of_regularization` and `regularization_factor_lt_one` are not composed
+with `global_convergence` into the final statement of the corollary.
+
+### Proposition `prop:fixed-point-gradient`
+
+`frozen_bound` assumes that the gradient field vanishes at `β̂`, and the paper assumes
+that `β̂` is a minimizer. In that theorem, the gradient field is an arbitrary map with
+the stated derivative bound and is not tied to `Φ`. Together, `fixed_point_gradient`,
+`norm_gradient_eq`, and `frozen_bound` give the bound `‖β⋆ - β̂‖ ≤ ‖gᵀ W r⋆‖ / m`, but no
+single theorem states the bound.
+
+### Corollary `cor:frozen-error`
+
+- `IsotropicNoise` does not require a probability measure or integrability. Its theorems
+  are identities between integrals. For a probability measure, the integrals are the
+  variances and covariances of the paper.
+- Gaussian noise is not shown in Lean to satisfy `IsotropicNoise`.
+- `covariance_fixed_direct`, `variance_fixed`, and `variance_direct` give the three
+  second moments, and `cos_sq_eq` expresses the squared cosine in `a` and `c`. The
+  equality of the squared correlation and the squared cosine is not stated as a Lean
+  theorem.
+
+### Conclusions with no Lean statement
+
+- `certificate` does not state that the pair `(S(β⋆), β⋆)` is self-consistent or that
+  the ball lies in `P`, because `Q` is abstract in that theorem.
+- `global_convergence` does not state that `c̄⋆ ∈ K`.
+- For `prop:reparam`, the correspondence of the iterates through `ψ` is not stated, and
+  equality of characteristic polynomials is not linked to equality of spectral radii.
